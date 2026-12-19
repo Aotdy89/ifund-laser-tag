@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>IFUND Laser Tag V1.1</title>
+<title>IFUND Laser Tag V1.2</title>
 <meta name="theme-color" content="#05070d">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -329,14 +329,39 @@ function clientHandle(m){
 /* ---------- Game ---------- */
 async function enterGame(){
   show('game');setWeapon(wKey);
-  try{
-    if(!$('cam').srcObject){
-      const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
-      $('cam').srcObject=st;await $('cam').play();
-    }
-  }catch(e){$('load').textContent='เปิดกล้องไม่ได้ — ต้องเปิดหน้านี้ผ่านลิงก์ https และกดอนุญาตกล้อง';return}
+  $('load').style.display='flex';$('load').textContent='กำลังเปิดกล้อง…';
+  if(!$('cam').srcObject){const r=await openCam();if(r!==true){camError(r);return}}
+  $('load').textContent='กำลังโหลด AI ตรวจจับคน…';
   if(!model){try{model=await cocoSsd.load({base:'lite_mobilenet_v2'})}catch(e){$('load').textContent='โหลด AI ไม่สำเร็จ ตรวจอินเทอร์เน็ต';return}}
   $('load').style.display='none';detectLoop();tick();
+}
+/* camera: try back camera, then any camera, then lowest settings */
+async function openCam(){
+  if(!window.isSecureContext)return{name:'Insecure'};
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return{name:'NoAPI'};
+  const tries=[{video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}},{video:{facingMode:{ideal:'environment'}}},{video:true}];
+  let last=null;
+  for(const c of tries){try{const st=await navigator.mediaDevices.getUserMedia({...c,audio:false});$('cam').srcObject=st;await $('cam').play().catch(()=>{});return true}
+    catch(e){last=e;if(e.name==='NotAllowedError'||e.name==='SecurityError')break}}
+  return last||{name:'Unknown'};
+}
+function camError(e){
+  const ua=navigator.userAgent,inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\/|Messenger|WhatsApp|TikTok|musical_ly|ZaloTheme|wv\)/i.test(ua);
+  const M={
+    NotAllowedError:'ถูกปฏิเสธสิทธิ์กล้อง — กดรูปแม่กุญแจ/ไอคอนข้างลิงก์ด้านบน → สิทธิ์ (Permissions) → กล้อง → อนุญาต แล้วกด "ลองอีกครั้ง"',
+    SecurityError:'เบราว์เซอร์นี้ไม่ยอมให้ใช้กล้อง — เปิดลิงก์ใน Chrome หรือ Safari โดยตรง',
+    NotFoundError:'ไม่พบกล้องในเครื่องนี้',
+    OverconstrainedError:'กล้องไม่รองรับค่าที่ขอ',
+    NotReadableError:'กล้องถูกแอปอื่นใช้อยู่ (เช่น แอปกล้อง, วิดีโอคอล, แท็บอื่น) — ปิดแอปนั้นแล้วกด "ลองอีกครั้ง"',
+    AbortError:'กล้องเริ่มทำงานไม่สำเร็จ — ปิดแอปที่ใช้กล้องอยู่แล้วลองใหม่',
+    Insecure:'ต้องเปิดผ่านลิงก์ https เท่านั้น',
+    NoAPI:'เบราว์เซอร์นี้ไม่รองรับกล้อง — เปิดใน Chrome หรือ Safari'};
+  let msg=M[e.name]||'เปิดกล้องไม่ได้';
+  if(inApp)msg='คุณเปิดลิงก์ในแอปแชท (Messenger/LINE/WhatsApp/TikTok) ซึ่งบล็อกกล้อง — กดเมนู ⋮ แล้วเลือก "เปิดใน Chrome" / "Open in browser"';
+  $('load').innerHTML=`<div><div style="font-size:20px;font-weight:800;margin-bottom:10px">เปิดกล้องไม่ได้</div><div>${esc(msg)}</div>
+    <div style="font-size:12px;opacity:.5;margin:10px 0">รหัส: ${esc(e.name||'')} ${esc(e.message||'')}</div>
+    <div class="row"><button class="pri" id="camRetry">ลองอีกครั้ง</button><button class="sec" id="camBack">กลับ</button></div></div>`;
+  $('camRetry').onclick=()=>enterGame();$('camBack').onclick=()=>leave();
 }
 let detBusy=false;
 async function detectLoop(){
