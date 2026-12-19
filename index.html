@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>IFUND Laser Tag V1</title>
+<meta name="theme-color" content="#05070d">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05070d;--ink:#f2f5ff;--acc:#00e5ff;--red:#ff2d55;--gold:#ffd400}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Kanit,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;border:0;border-radius:14px;cursor:pointer;min-height:48px;padding:0 18px;font-weight:600}
+input{font:inherit;font-size:18px;width:100%;padding:12px 14px;border-radius:12px;border:2px solid #2a3350;background:#0d1222;color:var(--ink)}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px 20px;overflow:auto}
+.scr.on{display:flex}
+h1{font-size:40px;line-height:1;font-weight:800;letter-spacing:-.5px}
+h1 b{color:var(--acc)}
+.sub{opacity:.7;margin:6px 0 20px}
+.lbl{font-size:14px;opacity:.75;margin:14px 0 6px}
+.colors{display:flex;gap:10px;flex-wrap:wrap}
+.colors button{width:48px;height:48px;padding:0;border:3px solid transparent}
+.colors button.sel{border-color:#fff;transform:scale(1.1)}
+.row{display:flex;gap:10px;margin-top:12px}.row>*{flex:1}
+.pri{background:var(--acc);color:#001018}.sec{background:#1b2338;color:var(--ink)}.dang{background:var(--red);color:#fff}
+.note{font-size:13px;opacity:.6;margin-top:18px}
+.code{font-size:56px;font-weight:800;color:var(--gold);letter-spacing:8px;text-align:center;margin:10px 0}
+.plist{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.pl{display:flex;align-items:center;gap:10px;background:#0d1222;border-radius:12px;padding:10px 14px}
+.dot{width:18px;height:18px;border-radius:50%;flex:none}
+.pl .s{margin-left:auto;font-weight:800;color:var(--gold)}
+#err{color:var(--red);margin-top:10px;min-height:20px}
+/* game */
+#game{padding:0}
+video,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ov{pointer-events:none}
+.hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:max(12px,env(safe-area-inset-top)) 14px 0;text-shadow:0 2px 6px #000;pointer-events:none}
+.hp{width:38vw;max-width:220px}
+.bar{height:12px;border-radius:6px;background:#0008;overflow:hidden;border:1px solid #fff4;margin-top:4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff2d55,#ffd400,#2dff8a);transition:width .2s}
+#timer{font-size:30px;font-weight:800}
+#myscore{font-size:24px;font-weight:800;color:var(--gold);text-align:right}
+#xh{position:absolute;left:50%;top:50%;width:64px;height:64px;transform:translate(-50%,-50%);pointer-events:none}
+#xh.lock circle,#xh.lock line{stroke:var(--red)}
+#feed{position:absolute;left:14px;top:90px;font-size:14px;pointer-events:none;text-shadow:0 1px 4px #000}
+#feed div{animation:f 3s forwards}
+@keyframes f{80%{opacity:1}to{opacity:0}}
+.ctl{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;padding:0 16px max(18px,env(safe-area-inset-bottom))}
+#ammo{font-size:34px;font-weight:800;text-shadow:0 2px 6px #000}#ammo small{font-size:16px;opacity:.7}
+#rl{background:#0009;color:#fff;border:2px solid #fff6;margin-top:8px}
+#fire{width:118px;height:118px;border-radius:50%;background:radial-gradient(circle,#ff5577,#c4002b);color:#fff;font-size:22px;font-weight:800;box-shadow:0 0 0 6px #ff2d5544,0 6px 20px #000a}
+#fire:active{transform:scale(.93)}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
+#dead{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#300a;backdrop-filter:grayscale(1);font-size:34px;font-weight:800}
+#hitmk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:44px;font-weight:800;color:var(--red);opacity:0;pointer-events:none;transition:opacity .3s}
+#load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#05070dee;font-size:18px;text-align:center;padding:30px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- LOBBY -->
+<section id="home" class="scr on">
+  <h1>IFUND<br><b>LASER TAG</b></h1>
+  <p class="sub">เกมยิงกันผ่านกล้องมือถือ เวอร์ชัน V1</p>
+  <div class="lbl">ชื่อผู้เล่น</div>
+  <input id="name" maxlength="12" placeholder="เช่น Anoulack">
+  <div class="lbl">สีเสื้อที่คุณใส่ (ใช้แยกว่ายิงโดนใคร เมื่อเล่น 3 คนขึ้นไป)</div>
+  <div class="colors" id="colors"></div>
+  <div class="row"><button class="pri" id="bCreate">สร้างห้อง</button></div>
+  <div class="lbl">หรือเข้าห้องเพื่อน</div>
+  <div class="row"><input id="joinCode" inputmode="numeric" maxlength="4" placeholder="รหัส 4 หลัก"><button class="sec" id="bJoin" style="flex:.6">เข้าห้อง</button></div>
+  <div class="row"><button class="sec" id="bSolo">โหมดฝึกยิงคนเดียว</button></div>
+  <div id="err"></div>
+  <p class="note">ทุกเครื่องต้องมีอินเทอร์เน็ต (Wi-Fi เดียวกันจะลื่นที่สุด) · อนุญาตให้ใช้กล้อง · เล่นในที่โล่ง ระวังบันไดและสิ่งกีดขวาง</p>
+</section>
+
+<section id="room" class="scr">
+  <h1>ห้อง<b>รอผู้เล่น</b></h1>
+  <div class="code" id="roomCode">----</div>
+  <p class="sub" style="text-align:center;margin:0" id="roomHint">ให้เพื่อนกด "เข้าห้อง" แล้วใส่รหัสนี้</p>
+  <div class="plist" id="lobbyList"></div>
+  <div id="hostCtl">
+    <div class="lbl">เวลาต่อรอบ</div>
+    <div class="row" id="durs"></div>
+    <div class="row"><button class="pri" id="bStart">เริ่มเกม</button></div>
+  </div>
+  <div class="row"><button class="sec" id="bLeave">ออกจากห้อง</button></div>
+</section>
+
+<section id="over" class="scr">
+  <h1>จบ<b>เกม</b></h1>
+  <p class="sub" id="winner"></p>
+  <div class="plist" id="finalList"></div>
+  <div class="row"><button class="pri" id="bAgain">กลับห้อง</button></div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="scr">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
+  <div id="flash"></div>
+  <div class="hud">
+    <div class="hp"><div id="myname">-</div><div class="bar"><i id="hpbar" style="width:100%"></i></div></div>
+    <div id="timer">3:00</div>
+    <div><div id="myscore">0</div><div style="font-size:13px;text-align:right" id="mykd">K 0 · D 0</div></div>
+  </div>
+  <svg id="xh" viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.5"><circle cx="32" cy="32" r="18"/><line x1="32" y1="2" x2="32" y2="16"/><line x1="32" y1="48" x2="32" y2="62"/><line x1="2" y1="32" x2="16" y2="32"/><line x1="48" y1="32" x2="62" y2="32"/><circle cx="32" cy="32" r="2" fill="#fff"/></svg>
+  <div id="hitmk">HIT</div>
+  <div id="feed"></div>
+  <div class="ctl">
+    <div><div id="ammo">30<small>/30</small></div><button id="rl">รีโหลด</button></div>
+    <button id="fire">FIRE</button>
+  </div>
+  <div id="dead"><div>โดนยิงตาย!</div><div style="font-size:18px" id="respawn">เกิดใหม่ใน 3</div></div>
+  <div id="load">กำลังโหลด AI ตรวจจับคน…</div>
+</section>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const COLORS=[['แดง','#e53935'],['น้ำเงิน','#1e63e9'],['เขียว','#2bb34a'],['เหลือง','#f4d000'],['ส้ม','#ff7a00'],['ม่วง','#8e3ad6'],['ดำ','#222222'],['ขาว','#f2f2f2']];
+const CFG={mag:30,dmg:25,hitPts:10,killPts:100,respawn:3,reload:1500,cool:180};
+let me={name:'',color:COLORS[0][1]},peer=null,conns=[],isHost=false,hostConn=null,solo=false;
+let players={},myId='',dur=180,state='home',endAt=0,model=null,boxes=[],ammo=CFG.mag,reloading=false,lastShot=0,ac=null;
+
+/* ---------- UI helpers ---------- */
+const show=id=>{document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));state=id};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const err=m=>{$('err').textContent=m||''};
+try{const s=JSON.parse(localStorage.getItem('ifundtag')||'{}');if(s.name)$('name').value=s.name;if(s.color)me.color=s.color}catch(e){}
+$('colors').innerHTML=COLORS.map(([n,c])=>`<button aria-label="${n}" data-c="${c}" style="background:${c}"></button>`).join('');
+const markColor=()=>document.querySelectorAll('#colors button').forEach(b=>b.classList.toggle('sel',b.dataset.c===me.color));
+$('colors').onclick=e=>{const c=e.target.dataset.c;if(c){me.color=c;markColor()}};markColor();
+$('durs').innerHTML=[[60,'1 นาที'],[180,'3 นาที'],[300,'5 นาที']].map(([s,t])=>`<button class="sec" data-d="${s}">${t}</button>`).join('');
+const markDur=()=>document.querySelectorAll('#durs button').forEach(b=>{b.className=+b.dataset.d===dur?'pri':'sec'});
+$('durs').onclick=e=>{if(e.target.dataset.d){dur=+e.target.dataset.d;markDur()}};markDur();
+const plRow=p=>`<div class="pl"><span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)}${p.id===myId?' (คุณ)':''}<span class="s">${p.score||0}</span></div>`;
+function feed(t){const d=document.createElement('div');d.textContent=t;$('feed').prepend(d);setTimeout(()=>d.remove(),3000)}
+
+function readMe(){
+  me.name=($('name').value||'').trim().slice(0,12);
+  if(!me.name){err('ใส่ชื่อก่อน');return false}
+  try{localStorage.setItem('ifundtag',JSON.stringify(me))}catch(e){}
+  unlockAudio();return true;
+}
+
+/* ---------- Sound ---------- */
+function unlockAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function beep(f,d,type='square',v=.2,slide=0){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(slide,ac.currentTime+d);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+const sShot=()=>beep(900,.12,'sawtooth',.18,120),sHit=()=>{beep(1400,.08,'square',.2);setTimeout(()=>beep(1800,.1,'square',.2),70)},sHurt=()=>beep(160,.3,'sawtooth',.3,60),sEmpty=()=>beep(300,.05,'triangle',.15),sReload=()=>{beep(500,.06);setTimeout(()=>beep(700,.06),300)};
+
+/* ---------- Networking (PeerJS) ---------- */
+const PID=c=>'ifundtag-v1-'+c;
+function makePeer(id){return new Promise((ok,no)=>{const p=new Peer(id);p.on('open',()=>ok(p));p.on('error',e=>no(e))})}
+function broadcast(m){conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}
+function toHost(m){if(isHost||solo)hostHandle(myId,m);else hostConn&&hostConn.send(m)}
+
+async function createRoom(){
+  if(!readMe())return;err('กำลังสร้างห้อง…');
+  for(let i=0;i<5;i++){
+    const code=String(1000+Math.floor(Math.random()*9000));
+    try{peer=await makePeer(PID(code));
+      isHost=true;myId='h';players={h:{id:'h',name:me.name,color:me.color,score:0,k:0,d:0,hp:100,alive:true}};
+      peer.on('connection',c=>{c.on('data',m=>hostHandle(c.peer,m,c));c.on('close',()=>{conns=conns.filter(x=>x!==c);delete players[c.peer];sync()})});
+      $('roomCode').textContent=code;$('hostCtl').style.display='';err('');show('room');sync();return;
+    }catch(e){if(e.type!=='unavailable-id'){err('เชื่อมต่อไม่ได้: '+(e.type||e));return}}
+  }
+}
+async function joinRoom(){
+  if(!readMe())return;const code=$('joinCode').value.trim();
+  if(!/^\d{4}$/.test(code)){err('รหัสห้องต้องเป็นตัวเลข 4 หลัก');return}
+  err('กำลังเข้าห้อง…');
+  try{peer=await makePeer()}catch(e){err('เชื่อมต่อไม่ได้');return}
+  myId=peer.id;hostConn=peer.connect(PID(code),{reliable:true});
+  const t=setTimeout(()=>err('ไม่พบห้องนี้ ตรวจรหัสอีกครั้ง'),8000);
+  hostConn.on('open',()=>{clearTimeout(t);err('');hostConn.send({t:'join',name:me.name,color:me.color});$('roomCode').textContent=code;$('hostCtl').style.display='none';show('room')});
+  hostConn.on('data',clientHandle);
+  hostConn.on('close',()=>{if(state!=='home'){alertBox('หลุดจากห้อง');leave()}});
+}
+function alertBox(t){err(t)}
+
+/* host-side authoritative logic */
+function hostHandle(from,m,c){
+  if(m.t==='join'){if(c&&!conns.includes(c))conns.push(c);players[from]={id:from,name:String(m.name).slice(0,12),color:m.color,score:0,k:0,d:0,hp:100,alive:true};sync();return}
+  if(m.t==='hit'){
+    const s=players[from],v=players[m.target];
+    if(!s||!v||!s.alive||!v.alive||from===m.target||Date.now()>endAt)return;
+    v.hp-=CFG.dmg;s.score+=CFG.hitPts;
+    const ev={t:'ev',kind:'hit',by:from,to:m.target};
+    if(v.hp<=0){v.hp=0;v.alive=false;v.d++;s.k++;s.score+=CFG.killPts;ev.kind='kill';
+      setTimeout(()=>{if(players[v.id]){v.hp=100;v.alive=true;sync()}},CFG.respawn*1000)}
+    send(ev);sync();
+  }
+}
+function send(m){broadcast(m);clientHandle(m)}
+function sync(){send({t:'state',players,endAt,playing:state==='game'||undefined})}
+function startGame(){
+  if(Object.keys(players).length<2){$('roomHint').textContent='ต้องมีอย่างน้อย 2 คน (หรือใช้โหมดฝึกยิง)';return}
+  Object.values(players).forEach(p=>Object.assign(p,{score:0,k:0,d:0,hp:100,alive:true}));
+  endAt=Date.now()+dur*1000;send({t:'start',endAt,players});
+}
+
+/* every device (host included) renders from these */
+function clientHandle(m){
+  if(m.t==='state'){players=m.players;endAt=m.endAt||endAt;
+    if(state==='room')$('lobbyList').innerHTML=Object.values(players).map(plRow).join('');
+    if(state==='game')hud();}
+  if(m.t==='start'){players=m.players;endAt=m.endAt;enterGame()}
+  if(m.t==='ev'){
+    const by=players[m.by],to=players[m.to];if(!by||!to)return;
+    if(m.to===myId){sHurt();flash('#ff2d5566');navigator.vibrate&&navigator.vibrate(m.kind==='kill'?400:120);if(m.kind==='kill')deadScreen()}
+    if(m.by===myId){sHit();$('hitmk').textContent=m.kind==='kill'?'KILL +'+(CFG.killPts+CFG.hitPts):'HIT +'+CFG.hitPts;$('hitmk').style.opacity=1;setTimeout(()=>$('hitmk').style.opacity=0,500)}
+    if(m.kind==='kill')feed(`${by.name} ยิง ${to.name} ตาย`);
+  }
+  if(m.t==='end'){players=m.players;gameOver()}
+}
+
+/* ---------- Game ---------- */
+async function enterGame(){
+  show('game');ammo=CFG.mag;reloading=false;hud();
+  try{
+    if(!$('cam').srcObject){
+      const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+      $('cam').srcObject=st;await $('cam').play();
+    }
+  }catch(e){$('load').textContent='เปิดกล้องไม่ได้ — ต้องเปิดหน้านี้ผ่านลิงก์ https และกดอนุญาตกล้อง';return}
+  if(!model){try{model=await cocoSsd.load({base:'lite_mobilenet_v2'})}catch(e){$('load').textContent='โหลด AI ไม่สำเร็จ ตรวจอินเทอร์เน็ต';return}}
+  $('load').style.display='none';detectLoop();tick();
+}
+let detBusy=false;
+async function detectLoop(){
+  if(state!=='game')return;
+  const v=$('cam');
+  if(!detBusy&&v.readyState>=2){detBusy=true;
+    try{boxes=(await model.detect(v,6,0.45)).filter(d=>d.class==='person').map(d=>d.bbox)}catch(e){}
+    detBusy=false;drawOv()}
+  setTimeout(detectLoop,120);
+}
+function view(){const v=$('cam'),W=innerWidth,H=innerHeight,vw=v.videoWidth||1,vh=v.videoHeight||1,s=Math.max(W/vw,H/vh);return{W,H,s,ox:(W-vw*s)/2,oy:(H-vh*s)/2}}
+function centerBox(){const{W,H,s,ox,oy}=view(),cx=(W/2-ox)/s,cy=(H/2-oy)/s;
+  let best=null;for(const b of boxes){if(cx>=b[0]&&cx<=b[0]+b[2]&&cy>=b[1]&&cy<=b[1]+b[3]){if(!best||b[2]*b[3]>best[2]*best[3])best=b}}return best}
+function drawOv(){
+  const c=$('ov'),{W,H,s,ox,oy}=view();c.width=W;c.height=H;const g=c.getContext('2d');
+  const lock=centerBox();$('xh').classList.toggle('lock',!!lock);
+  g.lineWidth=2;for(const b of boxes){g.strokeStyle=b===lock?'#ff2d55':'#00e5ff88';g.strokeRect(ox+b[0]*s,oy+b[1]*s,b[2]*s,b[3]*s)}
+}
+/* identify which player by shirt colour (torso area of the box) */
+const scan=document.createElement('canvas');scan.width=scan.height=24;
+function hexRgb(h){h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))}
+function whoIs(b){
+  const others=Object.values(players).filter(p=>p.id!==myId&&p.alive);
+  if(!others.length)return null;if(others.length===1)return others[0].id;
+  const g=scan.getContext('2d',{willReadFrequently:true});
+  g.drawImage($('cam'),b[0]+b[2]*.3,b[1]+b[3]*.3,b[2]*.4,b[3]*.3,0,0,24,24);
+  const d=g.getImageData(0,0,24,24).data;let r=0,gg=0,bb=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];bb+=d[i+2]}
+  const n=d.length/4,avg=[r/n,gg/n,bb/n];
+  let best=null,bd=1e9;for(const p of others){const c=hexRgb(p.color),dist=(c[0]-avg[0])**2+(c[1]-avg[1])**2+(c[2]-avg[2])**2;if(dist<bd){bd=dist;best=p.id}}
+  return best;
+}
+function fire(){
+  if(state!=='game'||$('load').style.display!=='none')return;unlockAudio();
+  const p=players[myId];if(!p||!p.alive||reloading)return;
+  const now=Date.now();if(now-lastShot<CFG.cool)return;lastShot=now;
+  if(ammo<=0){sEmpty();reload();return}
+  ammo--;sShot();flash('#ffffff22');hud();
+  const b=centerBox();if(!b)return;
+  if(solo){players.me.score+=CFG.hitPts;sHit();$('hitmk').textContent='HIT +'+CFG.hitPts;$('hitmk').style.opacity=1;setTimeout(()=>$('hitmk').style.opacity=0,400);hud();return}
+  const target=whoIs(b);if(target)toHost({t:'hit',target});
+}
+function reload(){if(reloading||ammo===CFG.mag)return;reloading=true;sReload();$('rl').textContent='กำลังรีโหลด…';
+  setTimeout(()=>{ammo=CFG.mag;reloading=false;$('rl').textContent='รีโหลด';hud()},CFG.reload)}
+function flash(c){const f=$('flash');f.style.background=c;f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity .25s';f.style.opacity=0})}
+function deadScreen(){const d=$('dead');d.style.display='flex';let n=CFG.respawn;$('respawn').textContent='เกิดใหม่ใน '+n;
+  const iv=setInterval(()=>{n--;$('respawn').textContent='เกิดใหม่ใน '+n;if(n<=0){clearInterval(iv);d.style.display='none';ammo=CFG.mag;hud()}},1000)}
+function hud(){
+  const p=players[myId];if(!p)return;
+  $('myname').textContent=p.name;$('hpbar').style.width=p.hp+'%';$('myscore').textContent=p.score;$('mykd').textContent=`K ${p.k} · D ${p.d}`;
+  $('ammo').innerHTML=`${ammo}<small>/${CFG.mag}</small>`;
+}
+function tick(){
+  if(state!=='game')return;
+  const left=Math.max(0,Math.round((endAt-Date.now())/1000));
+  $('timer').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+  if(left<=0){if(isHost)send({t:'end',players});else if(solo)gameOver();return}
+  setTimeout(tick,250);
+}
+function gameOver(){
+  const list=Object.values(players).sort((a,b)=>b.score-a.score);
+  $('winner').textContent=list.length>1?`🏆 ผู้ชนะ: ${list[0].name} (${list[0].score} แต้ม)`:`คะแนนของคุณ: ${list[0].score}`;
+  $('finalList').innerHTML=list.map((p,i)=>plRow(p).replace('<span class="dot"',`<b style="width:22px">${i+1}</b><span class="dot"`)).join('');
+  show('over');
+}
+function startSolo(){if(!readMe())return;solo=true;isHost=false;myId='me';players={me:{id:'me',name:me.name,color:me.color,score:0,k:0,d:0,hp:100,alive:true}};endAt=Date.now()+60000;enterGame()}
+function leave(){try{peer&&peer.destroy()}catch(e){}peer=null;conns=[];hostConn=null;isHost=false;solo=false;players={};
+  const st=$('cam').srcObject;st&&st.getTracks().forEach(t=>t.stop());$('cam').srcObject=null;$('load').style.display='flex';$('load').textContent='กำลังโหลด AI ตรวจจับคน…';show('home')}
+
+/* ---------- bindings ---------- */
+$('bCreate').onclick=createRoom;$('bJoin').onclick=joinRoom;$('bSolo').onclick=startSolo;$('bStart').onclick=startGame;$('bLeave').onclick=leave;
+$('bAgain').onclick=()=>{if(solo){leave();return}$('load').style.display='flex';show('room');if(isHost)sync()};
+$('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
+$('rl').onclick=reload;
+addEventListener('resize',drawOv);
+}
+</script>
+</body>
+</html>
